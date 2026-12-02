@@ -321,6 +321,9 @@ def build_text_rss_xml(cfg: dict[str, Any], items: list[dict[str, Any]], allow_n
         f"    <lastBuildDate>{now_rfc}</lastBuildDate>",
         "    <generator>filtergeist</generator>",
     ]
+    if meta.get("image_url"):
+        img_u = escape(str(meta["image_url"]))
+        lines.append(f"    <image><url>{img_u}</url><title>{title}</title><link>{link}</link></image>")
     for it in items[:100]:
         spine = it.get("spine") or {}
         cat = category_of(it, cats)
@@ -382,6 +385,12 @@ def build_podcast_rss_xml(cfg: dict[str, Any], items: list[dict[str, Any]], allo
         f"    <itunes:author>{author}</itunes:author>",
         f"    <itunes:owner><itunes:name>{author}</itunes:name></itunes:owner>",
     ]
+    if meta.get("itunes_block"):
+        lines.append("    <itunes:block>Yes</itunes:block>")
+    if meta.get("podcast_image_url"):
+        pimg = str(meta["podcast_image_url"])
+        lines.append(f"    <itunes:image href={quoteattr(pimg)}/>")
+        lines.append(f"    <image><url>{escape(pimg)}</url><title>{title}</title><link>{link}</link></image>")
     for it in items:
         if not is_audio_item(it, cfg):
             continue
