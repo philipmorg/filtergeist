@@ -51,11 +51,36 @@ function markDirty(isDirty = true) {
   pill.className = "status-pill " + (isDirty ? "status-dirty" : "status-clean");
 }
 
-async function api(path, opts = {}) {
-  const res = await fetch(path, {
-    headers: { "Content-Type": "application/json" },
-    ...opts,
-  });
+const AUTH_STORAGE_KEY = "cf_review_token";
+
+function initAuthToken() {
+  const params = new URLSearchParams(window.location.search);
+  const urlToken = params.get("token");
+  if (urlToken) {
+    localStorage.setItem(AUTH_STORAGE_KEY, urlToken.trim());
+    params.delete("token");
+    const qs = params.toString();
+    const cleanUrl = window.location.pathname + (qs ? `?${qs}` : "") + window.location.hash;
+    window.history.replaceState({}, "", cleanUrl);
+  }
+}
+
+function getAuthToken() {
+  return (localStorage.getItem(AUTH_STORAGE_KEY) || "").trim();
+}
+
+async function api(path, opts = {}, _retried = false) {
+  const headers = { "Content-Type": "application/json", ...(opts.headers || {}) };
+  const token = getAuthToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetch(path, { ...opts, headers });
+  if (res.status === 401 && !_retried) {
+    const entered = window.prompt("Enter Hosted Studio / Review MCP Token:");
+    if (entered && entered.trim()) {
+      localStorage.setItem(AUTH_STORAGE_KEY, entered.trim());
+      return api(path, opts, true);
+    }
+  }
   const data = await res.json();
   if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
@@ -126,7 +151,7 @@ function renderStreamDropdown() {
 
 async function saveCurrentStream() {
   if (!state.cfg || !state.activeSlug) return;
-  await api(`/api/streams/${encodeURIComponent(state.activeSlug)}`, {
+  const res = await api(`/api/streams/${encodeURIComponent(state.activeSlug)}`, {
     method: "PUT",
     body: JSON.stringify({ stream: state.cfg }),
   });
@@ -134,7 +159,12 @@ async function saveCurrentStream() {
   state.streams = listRes.streams || [];
   renderStreamDropdown();
   markDirty(false);
-  showToast(`Saved streams/${state.activeSlug}.json`);
+  if (state.status?.hosted) {
+    const ghNote = res?.github?.ok ? ` + GitHub (${res.github.commit_sha})` : " (D1 only)";
+    showToast(`Saved '${state.activeSlug}' to D1${ghNote}`);
+  } else {
+    showToast(`Saved streams/${state.activeSlug}.json`);
+  }
 }
 
 function renderActiveTab() {
@@ -1220,7 +1250,12 @@ async function renderOutputsTab(el) {
 
 /* ---------------- BOOTSTRAP & GLOBAL EVENTS ---------------- */
 async function init() {
+  initAuthToken();
   state.status = await api("/api/status");
+  if (state.status?.hosted) {
+    const revLink = document.getElementById("link-review-queue");
+    if (revLink) revLink.hidden = false;
+  }
   const listRes = await api("/api/streams");
   state.streams = listRes.streams || [];
   const initial = state.streams[0]?.slug || state.status.default_stream;
