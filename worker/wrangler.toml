@@ -1,0 +1,27 @@
+name = "filtergeist-review-mcp"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+
+# Optional custom domain:
+# routes = [
+#   { pattern = "review.example.org", custom_domain = true }
+# ]
+
+[assets]
+directory = "../web"
+binding = "ASSETS"
+run_worker_first = true
+html_handling = "none"
+
+[vars]
+DEFAULT_STREAM = "default"
+# Comma-separated list of Google OAuth emails allowed via Cloudflare Access (leave empty to allow any authenticated Access user)
+ALLOWED_EMAILS = ""
+# Optional GitHub auto-commit on Save in Hosted Studio (requires GITHUB_TOKEN secret)
+GITHUB_REPO = ""
+GITHUB_BRANCH = "main"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "filtergeist-review"
+database_id = "<YOUR_D1_DATABASE_ID>"
